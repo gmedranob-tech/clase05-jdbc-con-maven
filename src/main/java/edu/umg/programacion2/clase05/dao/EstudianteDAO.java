@@ -25,19 +25,22 @@ import java.util.Optional;
  */
 public class EstudianteDAO {
 
-    private static final String URL = "jdbc:mysql://localhost:3306/prog2_db?useSSL=false&serverTimezone=UTC";
+	private static final String URL = "jdbc:mysql://localhost:3306/prog2_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true";
     private static final String USUARIO = "root";
     private static final String PASSWORD = "tu_password_aqui";
 
     // 1. CREATE: inserta un estudiante nuevo y retorna el id que le asigno MySQL.
     public int crear(Estudiante estudiante) throws SQLException {
-        String sql = "INSERT INTO estudiantes (nombre, carnet) VALUES (?, ?)";
+        String sql = "INSERT INTO estudiantes (nombre, carnet, tipo, email) VALUES (?, ?, ?, ?)";
 
         try (Connection conexion = DriverManager.getConnection(URL, USUARIO, PASSWORD);
              PreparedStatement statement = conexion.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
-            statement.setString(1, estudiante.getNombre());
+        	statement.setString(1, estudiante.getNombre());
             statement.setString(2, estudiante.getCarnet());
+            statement.setString(3, estudiante.getTipo());
+            statement.setString(4, estudiante.getEmail());
+
             statement.executeUpdate();
 
             // IMPORTANTE: RETURN_GENERATED_KEYS + getGeneratedKeys() es como se
@@ -54,7 +57,11 @@ public class EstudianteDAO {
 
     // 2. READ (todos): retorna la lista completa de estudiantes.
     public List<Estudiante> listarTodos() throws SQLException {
-        String sql = "SELECT id, nombre, carnet FROM estudiantes ORDER BY id";
+        String sql = "SELECT id, nombre, carnet, activo, tipo, email "
+                   + "FROM estudiantes "
+                   + "WHERE activo = 1 "
+                   + "ORDER BY id";
+
         List<Estudiante> estudiantes = new ArrayList<>();
 
         try (Connection conexion = DriverManager.getConnection(URL, USUARIO, PASSWORD);
@@ -65,6 +72,7 @@ public class EstudianteDAO {
                 estudiantes.add(mapearFila(resultado));
             }
         }
+
         return estudiantes;
     }
 
@@ -72,7 +80,9 @@ public class EstudianteDAO {
     // null "silencioso" cuando no se encuentra nada; obliga a quien llama este
     // metodo a manejar explicitamente el caso "no existe".
     public Optional<Estudiante> buscarPorCarnet(String carnet) throws SQLException {
-        String sql = "SELECT id, nombre, carnet FROM estudiantes WHERE carnet = ?";
+        String sql = "SELECT id, nombre, carnet, activo, tipo, email "
+                   + "FROM estudiantes "
+                   + "WHERE carnet = ?";
 
         try (Connection conexion = DriverManager.getConnection(URL, USUARIO, PASSWORD);
              PreparedStatement statement = conexion.prepareStatement(sql)) {
@@ -83,11 +93,32 @@ public class EstudianteDAO {
                 if (resultado.next()) {
                     return Optional.of(mapearFila(resultado));
                 }
+
                 return Optional.empty();
             }
         }
     }
 
+    public Optional<Estudiante> buscarPorEmail(String email) throws SQLException {
+        String sql = "SELECT id, nombre, carnet, activo, tipo, email "
+                   + "FROM estudiantes "
+                   + "WHERE email = ?";
+
+        try (Connection conexion = DriverManager.getConnection(URL, USUARIO, PASSWORD);
+             PreparedStatement statement = conexion.prepareStatement(sql)) {
+
+            statement.setString(1, email);
+
+            try (ResultSet resultado = statement.executeQuery()) {
+                if (resultado.next()) {
+                    return Optional.of(mapearFila(resultado));
+                }
+
+                return Optional.empty();
+            }
+        }
+    }
+    
     // 4. UPDATE: cambia el nombre de un estudiante existente, identificado por
     // su carnet. Retorna true si se actualizo una fila, false si no existia.
     public boolean actualizarNombre(String carnet, String nuevoNombre) throws SQLException {
@@ -125,6 +156,10 @@ public class EstudianteDAO {
         int id = resultado.getInt("id");
         String nombre = resultado.getString("nombre");
         String carnet = resultado.getString("carnet");
-        return new Estudiante(id, nombre, carnet);
+        int activo = resultado.getInt("activo");
+        String tipo = resultado.getString("tipo");
+        String email = resultado.getString("email");
+
+        return new Estudiante(id, nombre, carnet, activo, tipo, email);
     }
 }
